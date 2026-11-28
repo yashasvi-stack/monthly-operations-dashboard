@@ -1,24 +1,26 @@
 # Monthly Operations Dashboard
 
-The client is a Vite/React dashboard. Shared records are stored in Supabase; the
-dashboard is public and read-only unless a signed-in Supabase user has an
-`admin` or `editor` role.
+The client is a Vite/React dashboard. Shared records are stored in Supabase.
+Anyone can view the dashboard; signed-in users have `viewer`, `editor`, or
+`admin` access according to their shared Supabase role.
 
 ## Configure Supabase
 
 1. Create a Supabase project and open **SQL Editor**.
-2. Run [`supabase/schema.sql`](./supabase/schema.sql). This creates the shared
-   target and daily-entry tables, read-only reporting views, editor access
-   policies, and realtime publication entries.
+2. Run [`supabase/schema.sql`](./supabase/schema.sql). It safely extends the
+   existing role table, preserves current admin/editor assignments, gives
+   existing and new Auth users the `viewer` role by default, and configures
+   role-management functions, RLS policies, reporting views, and realtime.
 3. In **Project Settings → API**, copy the project URL and the publishable key
    (or legacy `anon` key). Do not use or expose the `service_role` key.
 4. Copy [`client/.env.example`](./client/.env.example) to `client/.env.local`
    and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. These Vite
    variables are public browser configuration; database security comes from
    Supabase Row Level Security, not from hiding this key.
-5. Disable public sign-ups in **Authentication → Providers / Settings**.
-   Create an editor account in **Authentication → Users**. In SQL Editor, grant
-   that user the admin role (replace the email):
+5. Disable public sign-ups in **Authentication → Providers / Settings** if
+   users should only be created by an administrator. Create the first admin
+   account in **Authentication → Users**. In SQL Editor, promote that account
+   (replace the email):
 
    ```sql
    insert into public.dashboard_editors (user_id, role)
@@ -26,15 +28,20 @@ dashboard is public and read-only unless a signed-in Supabase user has an
    on conflict (user_id) do update set role = excluded.role;
    ```
 
-   Add further authorized editors in the same way, using role `'editor'`.
-   Only add trusted accounts. Managers and other visitors can view reports
-   without signing in.
+   The role is stored in `public.dashboard_editors`, keyed by the Auth user UUID.
+   The initial admin can then manage registered users in the dashboard's
+   **User Management** section, assigning `admin`, `editor`, or `viewer`.
+   Editors and admins can insert, update, and delete targets and daily records;
+   only admins can manage roles. Viewers and anonymous visitors can read
+   dashboard data only.
 6. For local development, run `cd client && npm install && npm run dev`.
 
 The browser app uses only the Supabase publishable/anon key. RLS permits public
-reads and restricts all writes to users listed in `dashboard_editors`. The
-dashboard report views are derived from the shared targets and daily entries,
-so calculations remain current without storing duplicate report snapshots.
+reads, restricts record inserts and updates to admins/editors, restricts record
+deletes to admins/editors, restricts user management to admins, and keeps
+direct role-table writes disabled. The dashboard report views are derived from
+shared targets and daily entries, so calculations remain current without
+storing duplicate snapshots.
 Target durations remain `HH:MM:SS` (including hours over 24); Trace AI triage
 values remain whole session-ID counts.
 
