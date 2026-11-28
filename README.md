@@ -66,6 +66,29 @@ shared values.
   values remain in the original browser storage and in the downloaded backup;
   only valid configured process values are imported into operational tables.
 
+## Deploy to GitHub Pages
+
+The GitHub Actions workflow builds the app from `client` and deploys
+`client/dist` whenever changes are pushed to `main` (or when run manually).
+The Vite build uses the repository subpath, so the site URL is
+`https://yashasvi-stack.github.io/monthly-operations-dashboard/`.
+
+1. In the repository **Settings → Secrets and variables → Actions**, create
+   repository secrets named `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`
+   with the Supabase project URL and publishable/anon key. The workflow injects
+   these values into the production build; do not put them in committed files
+   or use the Supabase `service_role` key. Vite embeds these browser settings in
+   the static bundle, so the anon/publishable key is public; database access
+   must remain protected by the configured RLS policies.
+2. In **Settings → Pages → Build and deployment**, set **Source** to
+   **GitHub Actions**. The workflow uses the official Pages artifact upload and
+   deploy actions and the repository's `pages` and `id-token` permissions.
+3. Push to `main` or run **Deploy to GitHub Pages** from the repository's
+   **Actions** tab. The Pages URL is available from the completed deployment.
+4. In Supabase **Authentication → URL Configuration**, add the Pages site URL
+   to the allowed redirect URLs if using any sign-in flow that redirects back
+   to the app.
+
 ## Deploy to Vercel
 
 1. Push this repository to GitHub and import it into Vercel.
