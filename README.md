@@ -1,1 +1,79 @@
-# monthly-operations-dashboard
+# Monthly Operations Dashboard
+
+The client is a Vite/React dashboard. Shared records are stored in Supabase; the
+dashboard is public and read-only unless a signed-in Supabase user has an
+`admin` or `editor` role.
+
+## Configure Supabase
+
+1. Create a Supabase project and open **SQL Editor**.
+2. Run [`supabase/schema.sql`](./supabase/schema.sql). This creates the shared
+   target and daily-entry tables, read-only reporting views, editor access
+   policies, and realtime publication entries.
+3. In **Project Settings → API**, copy the project URL and the publishable key
+   (or legacy `anon` key). Do not use or expose the `service_role` key.
+4. Copy [`client/.env.example`](./client/.env.example) to `client/.env.local`
+   and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. These Vite
+   variables are public browser configuration; database security comes from
+   Supabase Row Level Security, not from hiding this key.
+5. Disable public sign-ups in **Authentication → Providers / Settings**.
+   Create an editor account in **Authentication → Users**. In SQL Editor, grant
+   that user the admin role (replace the email):
+
+   ```sql
+   insert into public.dashboard_editors (user_id, role)
+   select id, 'admin' from auth.users where email = 'admin@example.com'
+   on conflict (user_id) do update set role = excluded.role;
+   ```
+
+   Add further authorized editors in the same way, using role `'editor'`.
+   Only add trusted accounts. Managers and other visitors can view reports
+   without signing in.
+6. For local development, run `cd client && npm install && npm run dev`.
+
+The browser app uses only the Supabase publishable/anon key. RLS permits public
+reads and restricts all writes to users listed in `dashboard_editors`. The
+dashboard report views are derived from the shared targets and daily entries,
+so calculations remain current without storing duplicate report snapshots.
+Target durations remain `HH:MM:SS` (including hours over 24); Trace AI triage
+values remain whole session-ID counts.
+
+## Preserve and migrate existing browser data
+
+The application no longer writes dashboard data to localStorage. Existing
+browser data is left untouched and can be merged into Supabase by an authorized
+editor. The merge inserts only missing records; it never replaces existing
+shared values.
+
+- If opening the new app in the same browser origin that held the old data,
+  sign in as an editor and choose **Merge browser backup to shared data**.
+- To move data from a different/old origin, open the old dashboard there and
+  run this in the browser developer console:
+
+  ```js
+  copy(localStorage.getItem('monthly-operations-dashboard-v1'))
+  ```
+
+  Save the copied JSON as a `.json` file. In the shared dashboard, sign in as
+  an editor and choose **Import a browser backup file**. Unsupported legacy
+  values remain in the original browser storage and in the downloaded backup;
+  only valid configured process values are imported into operational tables.
+
+## Deploy to Vercel
+
+1. Push this repository to GitHub and import it into Vercel.
+2. Set the Vercel project **Root Directory** to `client`, with the Vite preset,
+   build command `npm run build`, and output directory `dist`.
+3. In Vercel **Settings → Environment Variables**, add
+   `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for Production (and Preview
+   if desired). Use the same public Supabase URL and publishable/anon key as
+   above. Never add a service-role key.
+4. Set the Supabase **Authentication → URL Configuration → Site URL** to the
+   Vercel production URL.
+5. Deploy. Connect the Vercel project to the GitHub repository so pushes to the
+   production branch deploy updates to the same permanent `*.vercel.app` URL.
+
+The application is not live or shared until the Supabase schema and access
+roles are configured and the Vercel deployment is completed. Without Supabase
+environment variables, the dashboard clearly reports that cloud setup is
+missing and disables editing.
